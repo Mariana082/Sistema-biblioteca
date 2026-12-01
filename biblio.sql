@@ -1,5 +1,8 @@
-CREATE DATABASE Biblio
+CREATE DATABASE Biblio;
+GO
+
 USE Biblio
+GO
 
 --Creacion de tablas
 CREATE TABLE Usuarios (
@@ -104,11 +107,19 @@ GO
 
     -- 2. Registrar un préstamo
 CREATE PROCEDURE sp_RegistrarPrestamo
-    @UsuarioID INT,
-    @LibroID INT
+    @IdUsuario INT,
+    @IdLibro INT
 AS
 BEGIN
-    BEGIN TRANSACTION;
+    BEGIN TRY
+         BEGIN TRANSACTION;
+        IF EXISTS (
+            SELECT 1
+            FROM Libros
+            WHERE IdLibro = @IdLibro
+            AND Cantidad > 0
+            )
+            BEGIN 
 
     INSERT INTO Prestamos
     (
@@ -119,42 +130,68 @@ BEGIN
     )
     VALUES
     (
-        @UsuarioID,
-        @LibroID,
+        @IdUsuario,
+        @IdLibro,
         GETDATE(),
         'Prestado'
     );
 
     UPDATE Libros
     SET Cantidad = Cantidad - 1
-    WHERE IdLibro = @LibroID;
+    WHERE IdLibro = @IdLibro;
 
     COMMIT TRANSACTION;
+    END
+    ELSE
+    BEGIN
+        IF @@TRANCOUNT > 0
+        ROLLBACK TRANSACTION;
+    END 
+ END TRY
+     BEGIN CATCH
+        ROLLBACK TRANSACTION;
+    END CATCH;
 END;
 GO
 
     -- 3. Registrar una devolución
 CREATE PROCEDURE sp_RegistrarDevolucion
-    @PrestamoID INT
+    @IdPrestamo INT
 AS
 BEGIN
-    BEGIN TRANSACTION;
+    BEGIN TRY 
+        BEGIN TRANSACTION;
+        IF EXISTS (
+          SELECT 1
+          FROM Prestamos
+          WHERE IdPrestamo = @IdPrestamo
+          AND Estado = 'Prestado'
+        )
+        BEGIN
+        UPDATE Prestamos
+        SET
+            FechaDevolucion = GETDATE(),
+            Estado = 'Devuelto'
+        WHERE IdPrestamo = @IdPrestamo;
 
-    UPDATE Prestamos
-    SET
-        FechaDevolucion = GETDATE(),
-        Estado = 'Devuelto'
-    WHERE IdPrestamo = @PrestamoID;
+        UPDATE Libros
+        SET Cantidad = Cantidad + 1
+        WHERE IdLibro = (
+            SELECT IdLibro
+            FROM Prestamos
+            WHERE IdPrestamo = @IdPrestamo
+            );
+         COMMIT TRANSACTION;
 
-    UPDATE Libros
-    SET Cantidad = Cantidad + 1
-    WHERE IdLibro = (
-        SELECT IdLibro
-        FROM Prestamos
-        WHERE IdPrestamo = @PrestamoID
-    );
-
-    COMMIT TRANSACTION;
+        END
+        ELSE
+        BEGIN
+            ROLLBACK TRANSACTION;
+        END
+    END TRY
+    BEGIN CATCH
+       ROLLBACK TRANSACTION;
+    END CATCH;
 END;
 GO
 
@@ -168,7 +205,7 @@ AS
 BEGIN
     IF EXISTS (
         SELECT 1
-        FROM Libros
+        FROM inserted
         WHERE Cantidad < 0
     )
     BEGIN
@@ -201,7 +238,7 @@ BEGIN
     END;
 END;
 GO
-GO
+
 
 --  6. USUARIOS Y ROLES
 
