@@ -156,144 +156,144 @@
                     url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
                 }
             });
+        }
 
-
-            function procesarFormulario() {
-                const IdUsuario = document.getElementById('postId').value;
-                if (IdUsuario) {
-                    editarUsuario();
-                } else {
-                    guardarUsuario();
-                }
+        function procesarFormulario() {
+            const IdUsuario = document.getElementById('postId').value;
+            if (IdUsuario) {
+                editarUsuario();
+            } else {
+                guardarUsuario();
             }
-            async function guardarUsuario() {
+        }
+        async function guardarUsuario() {
 
-                const Nombre = document.getElementById('Nombre').value;
-                const Email = document.getElementById('Email').value;
-                const Password = document.getElementById('Password').value;
-                const Rol = document.getElementById('Rol').value;
+            const Nombre = document.getElementById('Nombre').value;
+            const Email = document.getElementById('Email').value;
+            const Password = document.getElementById('Password').value;
+            const Rol = document.getElementById('Rol').value;
 
-                if (!Nombre || !Email || !Password || !Rol) {
+            if (!Nombre || !Email || !Password || !Rol) {
 
-                    alert("⚠️ Todos los campos son obligatorios");
-                    return;
-                }
+                alert("⚠️ Todos los campos son obligatorios");
+                return;
+            }
 
-                const token = localStorage.getItem("token");
-                const myHeaders = new Headers();
-                myHeaders.append("Content-Type", "application/json");
-                myHeaders.append("Authorization", `Bearer ${token}`);
+            const token = localStorage.getItem("token");
+            const myHeaders = new Headers();
+            myHeaders.append("Content-Type", "application/json");
+            myHeaders.append("Authorization", `Bearer ${token}`);
 
-                const raw = JSON.stringify({
-                    "Nombre": Nombre,
-                    "Email": Email,
-                    "Password": Password,
-                    "Rol": Rol
-                });
+            const raw = JSON.stringify({
+                "Nombre": Nombre,
+                "Email": Email,
+                "Password": Password,
+                "Rol": Rol
+            });
 
-                const requestOptions = {
-                    method: "POST",
-                    headers: myHeaders,
-                    body: raw,
-                };
+            const requestOptions = {
+                method: "POST",
+                headers: myHeaders,
+                body: raw,
+            };
 
+            try {
+
+                const response = await fetch("http://localhost:5000/usuarios", requestOptions);
+                const result = await response.json();
+                console.log(result);
+                alert(result.mensaje);
+
+                obtenerUsuarios();
+                limpiarFormulario();
+            } catch (error) {
+                console.error(error);
+                document.getElementById('miDiv').textContent = "Error al cargar el dato";
+            }
+        }
+
+        function limpiarFormulario() {
+            document.getElementById('postForm').reset();
+            document.getElementById('postId').value = '';
+            document.getElementById('formTitle').textContent = "Crear Nuevo Usuario";
+            document.getElementById('btnGuardar').textContent = "Guardar";
+        }
+
+        function editar(id) {
+            const usuario = usuariosData.find(usuario => usuario.IdUsuario === id);
+            if (!usuario) {
+                return;
+            }
+            document.getElementById('postId').value = usuario.IdUsuario;
+            document.getElementById('Nombre').value = usuario.Nombre;
+            document.getElementById('Email').value = usuario.Email;
+            document.getElementById('Password').value = usuario.Password;
+            document.getElementById('Rol').value = usuario.Rol;
+            document.getElementById('formTitle').textContent = "Editar Usuario";
+            document.getElementById('btnGuardar').textContent = "Actualizar";
+        }
+
+        async function editarUsuario() {
+            const IdUsuario = document.getElementById('postId').value;
+            const Nombre = document.getElementById('Nombre').value;
+            const Email = document.getElementById('Email').value;
+            const Password = document.getElementById('Password').value;
+            const Rol = document.getElementById('Rol').value;
+
+            if (!IdUsuario || !Nombre || !Email || !Password || !Rol) {
+                alert("⚠️ Todos los campos son obligatorios");
+                return;
+            }
+            const token = localStorage.getItem("token");
+            const myHeaders = new Headers();
+            myHeaders.append("Content-Type", "application/json");
+            myHeaders.append("Authorization", `Bearer ${token}`);
+            const raw = JSON.stringify({
+                "Nombre": Nombre,
+                "Email": Email,
+                "Password": Password,
+                "Rol": Rol
+            });
+
+            const requestOptions = {
+                method: "PUT",
+                headers: myHeaders,
+                body: raw,
+            };
+            try {
+
+                const response = await fetch(`http://localhost:5000/usuarios/${IdUsuario}`, requestOptions);
+                const result = await response.json();
+                alert(result.mensaje);
+
+                obtenerUsuarios();
+                limpiarFormulario();
+            } catch (error) {
+                console.error(error);
+                document.getElementById('miDiv').textContent = "Error al actualizar el dato";
+            }
+        }
+
+        async function eliminarUsuario(id) {
+            if (confirm(`¿Seguro que deseas eliminar el usuario #${id}?`)) {
                 try {
-
-                    const response = await fetch("http://localhost:5000/usuarios", requestOptions);
+                    const token = localStorage.getItem("token");
+                    const myHeaders = new Headers();
+                    myHeaders.append("Authorization", `Bearer ${token}`);
+                    const response = await fetch(`http://localhost:5000/usuarios/${id}`, {
+                        method: 'DELETE',
+                        headers: myHeaders
+                    });
                     const result = await response.json();
-                    console.log(result);
                     alert(result.mensaje);
-
                     obtenerUsuarios();
-                    limpiarFormulario();
+
                 } catch (error) {
                     console.error(error);
-                    document.getElementById('miDiv').textContent = "Error al cargar el dato";
-                }
-            }
-
-            function limpiarFormulario() {
-                document.getElementById('postForm').reset();
-                document.getElementById('postId').value = '';
-                document.getElementById('formTitle').textContent = "Crear Nuevo Usuario";
-                document.getElementById('btnGuardar').textContent = "Guardar";
-            }
-
-            function editar(id) {
-                const usuario = usuariosData.find(usuario => usuario.IdUsuario === id);
-                if (!usuario) {
-                    return;
-                }
-                document.getElementById('postId').value = usuario.IdUsuario;
-                document.getElementById('Nombre').value = usuario.Nombre;
-                document.getElementById('Email').value = usuario.Email;
-                document.getElementById('Password').value = usuario.Password;
-                document.getElementById('Rol').value = usuario.Rol;
-                document.getElementById('formTitle').textContent = "Editar Usuario";
-                document.getElementById('btnGuardar').textContent = "Actualizar";
-            }
-
-            async function editarUsuario() {
-                const IdUsuario = document.getElementById('postId').value;
-                const Nombre = document.getElementById('Nombre').value;
-                const Email = document.getElementById('Email').value;
-                const Password = document.getElementById('Password').value;
-                const Rol = document.getElementById('Rol').value;
-
-                if (!IdUsuario || !Nombre || !Email || !Password || !Rol) {
-                    alert("⚠️ Todos los campos son obligatorios");
-                    return;
-                }
-                const token = localStorage.getItem("token");
-                const myHeaders = new Headers();
-                myHeaders.append("Content-Type", "application/json");
-                myHeaders.append("Authorization", `Bearer ${token}`);
-                const raw = JSON.stringify({
-                    "Nombre": Nombre,
-                    "Email": Email,
-                    "Password": Password,
-                    "Rol": Rol
-                });
-
-                const requestOptions = {
-                    method: "PUT",
-                    headers: myHeaders,
-                    body: raw,
-                };
-                try {
-
-                    const response = await fetch(`http://localhost:5000/usuarios/${IdUsuario}`, requestOptions);
-                    const result = await response.json();
-                    alert(result.mensaje);
-
-                    obtenerUsuarios();
-                    limpiarFormulario();
-                } catch (error) {
-                    console.error(error);
-                    document.getElementById('miDiv').textContent = "Error al actualizar el dato";
-                }
-            }
-
-            async function eliminarUsuario(id) {
-                if (confirm(`¿Seguro que deseas eliminar el usuario #${id}?`)) {
-                    try {
-                        const token = localStorage.getItem("token");
-                        const myHeaders = new Headers();
-                        myHeaders.append("Authorization", `Bearer ${token}`);
-                        const response = await fetch(`http://localhost:5000/usuarios/${id}`, {
-                            method: 'DELETE',
-                            headers: myHeaders
-                        });
-                        const result = await response.json();
-                        alert(result.mensaje);
-                        obtenerUsuarios();
-
-                    } catch (error) {
-                        console.error(error);
-                    }
                 }
             }
         }
+
         obtenerUsuarios();
     </script>
 
