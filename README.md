@@ -81,7 +81,6 @@ Al registrar una devolución:
 
 El sistema utiliza JSON Web Token (JWT) para autenticar a los usuarios y proteger las rutas de la API.
 
- ## Autor
 ## Autor
 
 Mariana Sánchez  
