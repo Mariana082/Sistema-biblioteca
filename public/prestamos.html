@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Préstamos - Biblioteca</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div>
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="bi bi-book-half"></i>
+                </div>
+                <div>
+                    <h4>BIBLIOTECA</h4>
+                    <span>Sistema de gestión</span>
+                </div>
+            </div>
+
+            <nav class="menu">
+                <div class="menu-title"> Menú principal </div>
+                <a href="dashboard.html">
+                    <i class="bi bi-grid-1x2-fill"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="libros.html">
+                    <i class="bi bi-book"></i>
+                    <span>Libros</span>
+                </a>
+                <a href="usuarios.html">
+                    <i class="bi bi-people"></i>
+                    <span>Usuarios</span>
+                </a>
+                <a href="prestamos.html">
+                    <i class="bi bi-arrow-left-right"></i>
+                    <span>Préstamos</span>
+                </a>
+            </nav>
+        </div>
+        <div class="sidebar-bottom">
+            <a href="index.html" class="logout">
+                <i class="bi bi-box-arrow-left"></i>
+                <span>Cerrar sesión</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- CONTENIDO -->
+    <main class="main">
+        <div class="page-header">
+            <div>
+                <h1>Préstamos</h1>
+                <p> Administra los préstamos de la biblioteca </p>
+            </div>
+        </div>
+        <!-- FORMULARIO -->
+        <div class="form-card">
+            <h3 id="formTitle">Crear Nuevo Préstamo </h3>
+            <form id="postForm">
+                <input type="hidden" id="postId">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label"> Usuario </label>
+                        <select id="IdUsuario" class="form-select" required>
+                            <option value=""> Seleccionar usuario </option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label"> Libro
+                        </label>
+                        <select id="IdLibro" class="form-select" required>
+                            <option value=""> Seleccionar libro</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="button" id="btnGuardar" class="btn btn-primary" onclick="guardarPrestamo()"> Guardar
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="limpiarFormulario()"> Limpiar </button>
+            </form>
+        </div>
+        <!-- TABLA -->
+        <div id="miDiv" class="table-card"> </div>
+    </main>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"> </script>
+    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"> </script>
+    <script>
+        let prestamosData = [];
+        let usuariosData = [];
+        let librosData = [];
+
+        // OBTENER USUARIOS
+
+        async function obtenerUsuarios() {
+            const token = localStorage.getItem("token");
+            const myHeaders = new Headers();
+            myHeaders.append("Authorization", `Bearer ${token}`);
+            const res = await fetch('http://localhost:5000/usuarios', { headers: myHeaders });
+            usuariosData = await res.json();
+            const select = document.getElementById('IdUsuario');
+            select.innerHTML = '<option value="">Seleccionar usuario</option>';
+            usuariosData.forEach(usuario => {
+                select.innerHTML += `<option value="${usuario.IdUsuario}">  ${usuario.Nombre}  </option>`;
+            });
+        }
+
+        // OBTENER LIBROS
+
+        async function obtenerLibros() {
+            const token = localStorage.getItem("token");
+            const myHeaders = new Headers();
+            myHeaders.append("Authorization", `Bearer ${token}`);
+            const res = await fetch('http://localhost:5000/libros', { headers: myHeaders });
+            librosData = await res.json();
+            const select = document.getElementById('IdLibro');
+            select.innerHTML = '<option value="">Seleccionar libro</option>';
+            librosData.forEach(libro => {
+                if (libro.Cantidad > 0) {
+                    select.innerHTML += `
+            <option value="${libro.IdLibro}"> ${libro.Titulo} - Disponibles: ${libro.Cantidad} </option>
+        `;
+                }
+            });
+        }
+
+        // OBTENER PRÉSTAMOS
+
+        async function obtenerPrestamos() {
+            const token = localStorage.getItem("token");
+            const myHeaders = new Headers();
+            myHeaders.append("Authorization", `Bearer ${token}`);
+            const res = await fetch('http://localhost:5000/prestamos', { headers: myHeaders });
+            prestamosData = await res.json();
+            let tabla = `<table id="miTabla" class="table table-dark table-hover">
+                    <thead>
+                        <tr>
+                            <th>PrestamoID</th>
+                            <th>Usuario</th>
+                            <th>Libro</th>
+                            <th>Fecha de préstamo</th>
+                            <th>Fecha de devolución</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            prestamosData.slice(0, 30).forEach(prestamo => {
+                tabla += `
+                    <tr>
+                        <td> ${prestamo.IdPrestamo}</td>
+                        <td> ${prestamo.Usuario}</td>
+                        <td> ${prestamo.Libro}</td>
+                        <td> ${prestamo.FechatPrestamo} </td>
+                        <td> ${prestamo.FechaDevolucion || ''}</td>
+                        <td> ${prestamo.Estado}</td>
+                        <td>
+                            <button class="btn btn-outline-success" onclick="devolverPrestamo(${prestamo.IdPrestamo})">Devolver </button>   
+                        </td>
+                    </tr>
+                `;
+            });
+
+            tabla += `</tbody> </table>`;
+
+            document.getElementById("miDiv").innerHTML = tabla;
+            $('#miTabla').DataTable({
+                language: {
+                    url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
+                }
+
+            });
+
+        }
+
+
+        // GUARDAR PRÉSTAMO
+        async function guardarPrestamo() {
+            const IdUsuario = document.getElementById('IdUsuario').value;
+            const IdLibro = document.getElementById('IdLibro').value;
+            if (!IdUsuario || !IdLibro) {
+                alert("Debes seleccionar un usuario y un libro");
+                return;
+            }
+            const token = localStorage.getItem("token");
+            const myHeaders = new Headers();
+            myHeaders.append("Authorization", `Bearer ${token}`);
+            myHeaders.append("Content-Type", "application/json");
+            try {
+                const response = await fetch("http://localhost:5000/prestamos", {
+                    method: "POST",
+                    headers: myHeaders,
+                    body: JSON.stringify({
+                        IdUsuario: IdUsuario,
+                        IdLibro: IdLibro
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    alert(result.error);
+                    return;
+                }
+
+                alert(result.mensaje);
+                limpiarFormulario();
+                await obtenerLibros();
+                await obtenerPrestamos();
+            } catch (error) {
+                console.error(error);
+                alert("Error al registrar el préstamo");
+
+            }
+        }
+        // LIMPIAR FORMULARIO
+
+        function limpiarFormulario() {
+            document.getElementById('postForm').reset();
+            document.getElementById('postId').value = '';
+            document.getElementById('formTitle').textContent = "Crear Nuevo Préstamo";
+            document.getElementById('btnGuardar').textContent = "Guardar";
+        }
+
+        async function devolverPrestamo(id) {
+            if (!confirm(`¿Deseas registrar la devolución del préstamo #${id}?`)) {
+                return;
+            }
+            const token = localStorage.getItem("token");
+            const myHeaders = new Headers();
+            myHeaders.append("Authorization", `Bearer ${token}`);
+            try {
+                const response = await fetch(`http://localhost:5000/prestamos/${id}/devolver`,
+                    { method: "PUT", headers: myHeaders }
+                );
+                const result = await response.json();
+                if (!response.ok) { alert(result.error); return; }
+                alert(result.mensaje);
+                await obtenerLibros();
+                await obtenerPrestamos();
+            } catch (error) {
+                console.error(error);
+                alert("Error al registrar la devolución");
+            }
+        }
+
+        // ELIMINAR
+
+        async function eliminarPrestamo(id) {
+            if (
+                confirm(`¿Seguro que deseas eliminar el préstamo #${id}?`)
+            ) {
+                try {
+                    const token = localStorage.getItem("token");
+                    const myHeaders = new Headers();
+                    myHeaders.append("Authorization", `Bearer ${token}`);
+                    const response = await fetch(`http://localhost:5000/prestamos/${id}`,
+                        { method: 'DELETE', headers: myHeaders }
+                    );
+                    const result = await response.json();
+                    alert(result.mensaje);
+                    obtenerPrestamos();
+                } catch (error) {
+                    console.error(error);
+                    alert("Error al eliminar el préstamo");
+                }
+            }
+        }
+
+        // CARGAR DATOS
+        obtenerUsuarios();
+        obtenerLibros();
+        obtenerPrestamos();
+
+    </script>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js">
+    </script>
+
+    </main>
+</body>
+
+</html>

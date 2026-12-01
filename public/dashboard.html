@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Biblioteca</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div>
+            <div class="logo">
+                <div class="logo-icon"> <i class="bi bi-book-half"></i> </div>
+                <div>
+                    <h4>BIBLIOTECA</h4>
+                    <span>Sistema de gestión</span>
+                </div>
+            </div>
+            <nav class="menu">
+                <div class="menu-title"> Menú principal </div>
+                <a href="dashboard.html" class="active">
+                    <i class="bi bi-grid-1x2-fill"></i>
+                    <span> Dashboard</span>
+                </a>
+                <a href="libros.html">
+                    <i class="bi bi-book"></i>
+                    <span> Libros </span>
+                </a>
+                <a href="usuarios.html">
+                    <i class="bi bi-people"></i>
+                    <span> Usuarios </span>
+                </a>
+                <a href="prestamos.html">
+                    <i class="bi bi-arrow-left-right"></i>
+                    <span> Préstamos </span>
+                </a>
+            </nav>
+        </div>
+        <div class="sidebar-bottom">
+            <a href="index.html" class="logout">
+                <i class="bi bi-box-arrow-left"></i>
+                <span> Cerrar sesión</span>
+            </a>
+        </div>
+    </aside>
+    <!-- CONTENIDO -->
+    <main class="main">
+        <div class="page-header">
+            <div>
+                <h1> Dashboard </h1>
+                <p> Resumen general de la biblioteca </p>
+            </div>
+        </div>
+        <!-- ESTADÍSTICAS -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="stat-card">
+                    <div class="stat-icon"> <i class="bi bi-book"></i> </div>
+                    <p> Libro más prestado </p>
+                    <h2 id="librosDisponibles"> 0 </h2>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="bi bi-arrow-left-right"></i> </div>
+                    <p> Préstamos activos </p>
+                    <h2 id="prestamosActivos"> 0 </h2>
+                </div>
+            </div>
+        </div>
+        <!-- GRÁFICA -->
+        <div class="chart-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="mb-1"> Actividad de préstamos </h5>
+                    <p class="mb-0"> Libros prestados durante la semana seleccionada </p>
+                </div>
+                <select id="selectorSemana" class="form-select" style="width: 200px;">
+                    <option value="0"> Semana actual </option>
+                    <option value="1"> Semana anterior </option>
+                    <option value="2"> Hace 2 semanas </option>
+                    <option value="3"> Hace 3 semanas </option>
+                </select>
+            </div>
+            <canvas id="graficaPrestamos"></canvas>
+        </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+
+        // LIBRO MÁS PRESTADO
+        async function obtenerLibrosMasPrestados() {
+            try {
+                const token = localStorage.getItem("token");
+                const respuesta = await fetch("/estadisticas/libros-mas-prestados",
+                    { headers: { "Authorization": `Bearer ${token}` } }
+                );
+                const datos = await respuesta.json();
+                if (datos.length > 0) {
+                    document.getElementById("librosDisponibles").textContent = datos[0].Titulo;
+                } else {
+                    document.getElementById("librosDisponibles").textContent = "Sin préstamos";
+                }
+            } catch (error) {
+                console.error("Error al obtener libro más prestado:", error);
+            }
+        }
+
+        // PRÉSTAMOS ACTIVOS
+        async function obtenerPrestamosActivos() {
+            try {
+                const token = localStorage.getItem("token");
+                const myHeaders = new Headers();
+                myHeaders.append("Authorization", `Bearer ${token}`);
+                const respuesta = await fetch("http://localhost:5000/estadisticas/prestamos", { headers: myHeaders });
+                const datos = await respuesta.json();
+
+                console.log("RESPUESTA:", datos);
+                console.log("PRESTAMOS ACTIVOS:", datos[0].PrestamosActivos);
+
+                document.getElementById("prestamosActivos").textContent =
+                    datos[0].PrestamosActivos;
+
+            } catch (error) {
+                console.error(
+                    "Error al obtener préstamos:",
+                    error
+                );
+            }
+        }
+        // GRÁFICA
+        let graficaPrestamos;
+        async function cargarGrafica(semana = 0) {
+            try {
+                const token = localStorage.getItem("token");
+                const myHeaders = new Headers();
+                myHeaders.append("Authorization", `Bearer ${token}`);
+                const respuesta = await fetch(`http://localhost:5000/estadisticas/prestamos-dia?semana=${semana}`, { headers: myHeaders });
+                const datos = await respuesta.json();
+                const etiquetas = datos.map(item => {
+                    const fecha = new Date(item.FechatPrestamo);
+                    return fecha.toLocaleDateString(
+                        "es-MX",
+                        {
+                            day: "numeric",
+                            month: "short"
+                        }
+                    );
+
+                });
+                const cantidades = datos.map(item => item.TotalPrestamos);
+                const ctx = document.getElementById("graficaPrestamos");
+                if (graficaPrestamos) {
+                    graficaPrestamos.destroy();
+                }
+                graficaPrestamos =
+                    new Chart(
+                        ctx,
+                        {
+                            type: "bar",
+                            data: {
+                                labels: etiquetas,
+                                datasets: [{
+                                    label: "Préstamos",
+                                    data: cantidades,
+                                    backgroundColor: "rgba(167,123,32,0.65)",
+                                    borderColor: "rgba(167,123,32,1)",
+                                    borderWidth: 1,
+                                    borderRadius: 7,
+                                    maxBarThickness: 45
+                                }]
+
+                            },
+                            options: {
+                                responsive: true,
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: { precision: 0 }
+                                    }
+                                }
+                            }
+                        }
+                    );
+            } catch (error) {
+                console.error(
+                    "Error al cargar la gráfica:",
+                    error
+                );
+
+            }
+
+        }
+        // CAMBIAR SEMANA
+        document.getElementById("selectorSemana").addEventListener("change", function () { cargarGrafica(this.value); });
+
+        // CARGAR DASHBOARD
+        obtenerLibrosMasPrestados();
+        obtenerPrestamosActivos();
+        cargarGrafica();
+
+    </script>
+
+</body>
+
+</html>
